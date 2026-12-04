@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"strconv"
@@ -334,15 +335,19 @@ func CheckDeclaredRange(p APIParam, raw string) error {
 	if p.Type != "int" || (p.Min == "" && p.Max == "") {
 		return nil
 	}
-	v, err := strconv.Atoi(raw)
+	// ParseFloat, not Atoi: MCP sends JSON numbers (5.5, 1e+21) as floats.
+	v, err := strconv.ParseFloat(raw, 64)
 	if err != nil {
-		return nil // pflag already validated the int; nothing to bound
+		return nil // not numeric; the API validates it
 	}
-	if min, err := strconv.Atoi(p.Min); err == nil && v < min {
-		return fmt.Errorf("%s must be at least %d, got %d", p.Flag, min, v)
+	if v != math.Trunc(v) {
+		return fmt.Errorf("%s must be a whole number, got %s", p.Flag, raw)
 	}
-	if max, err := strconv.Atoi(p.Max); err == nil && v > max {
-		return fmt.Errorf("%s must be at most %d, got %d", p.Flag, max, v)
+	if min, err := strconv.ParseFloat(p.Min, 64); err == nil && v < min {
+		return fmt.Errorf("%s must be at least %s, got %s", p.Flag, p.Min, raw)
+	}
+	if max, err := strconv.ParseFloat(p.Max, 64); err == nil && v > max {
+		return fmt.Errorf("%s must be at most %s, got %s", p.Flag, p.Max, raw)
 	}
 	return nil
 }

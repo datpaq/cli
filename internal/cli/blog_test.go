@@ -153,3 +153,20 @@ func TestBlogLatestListedInWhich(t *testing.T) {
 	}
 	t.Error("`blog posts latest` missing from which entries")
 }
+
+func TestBlogPostsLatestDryRunIgnoresLocalDataSource(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	stdout, stderr, requests, err := runAPICommand(t, `{}`, "blog", "posts", "latest", "--dry-run", "--data-source", "local", "--agent")
+	if err != nil || len(requests) != 0 || !strings.Contains(stdout+stderr, "limit=1") {
+		t.Fatalf("dry-run local: err=%v requests=%d out=%s%s", err, len(requests), stdout, stderr)
+	}
+}
+
+func TestCheckDeclaredRangeRejectsFractions(t *testing.T) {
+	p := APIParam{Flag: "limit", Type: "int", Min: "1", Max: "100"}
+	for raw, ok := range map[string]bool{"1": true, "100": true, "5.5": false, "1e+21": false, "0": false} {
+		if err := CheckDeclaredRange(p, raw); (err == nil) != ok {
+			t.Errorf("%s: err=%v, want ok=%v", raw, err, ok)
+		}
+	}
+}

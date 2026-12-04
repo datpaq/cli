@@ -409,7 +409,7 @@
     {
       "id": "blog-api",
       "summary": "Add blog command for latest datpaq blog posts",
-      "reason": "Users and agents want blog posts from the CLI; ProApi already serves them via the gateway blog service.",
+      "reason": "Users and agents want blog posts from the CLI; ProApi already serves them via the gateway blog service. The generated MCP walker/classifier edit (mcp:walk-children) is local because declared API groups are themselves a local patch (hidden top-level commands); upstream candidate if declared APIs move into cli-printing-press.",
       "files": [
         "internal/cli/active-apis.json",
         "internal/cli/active_apis_test.go",

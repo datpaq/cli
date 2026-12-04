@@ -64,13 +64,21 @@ func newBlogLatestCmd(flags *rootFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if flags.dryRun {
+				// Preview both requests (a real run always costs two) without
+				// touching the local store, whatever --data-source says.
+				if _, err := c.Get("/blog/posts", map[string]string{"limit": "1"}); err != nil {
+					return classifyAPIError(err, flags)
+				}
+				data, err := c.Get("/blog/posts/{slug}", nil)
+				if err != nil {
+					return classifyAPIError(err, flags)
+				}
+				return printOutput(cmd.OutOrStdout(), data, true)
+			}
 			data, _, err := resolveRead(cmd.Context(), c, flags, "blog", true, "/blog/posts", map[string]string{"limit": "1"}, nil)
 			if err != nil {
 				return classifyAPIError(err, flags)
-			}
-			if flags.dryRun {
-				// Show the follow-up request too: a real run always costs two.
-				return printReadResponseWith(cmd, flags, "blog", "/blog/posts/{slug}", nil, renderBlogPost)
 			}
 			var list struct {
 				Posts []blogPost `json:"posts"`
