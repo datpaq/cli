@@ -33,7 +33,7 @@ Comprehensive multi-service API platform providing aviation, geolocation, financ
 
 ## Command Reference
 
-63 active APIs. Run `datpaq api` for the live list and `datpaq <api> <command> --help` for flags.
+64 active APIs. Run `datpaq api` for the live list and `datpaq <api> <command> --help` for flags.
 
 **aircraft** — FAA aircraft registry lookups by tail number, ICAO hex, or type code
 
@@ -41,6 +41,12 @@ Comprehensive multi-service API platform providing aviation, geolocation, financ
 - `datpaq aircraft lookup-by-icao` — Look up aircraft by ICAO hex code
 - `datpaq aircraft lookup-by-tail` — Returns aircraft ownership, manufacturer, model, type, and year from the FAA registry using an N-number (tail number).
 - `datpaq aircraft lookup-by-type` — Look up aircraft type specifications
+
+**blog** — Read the latest posts from the datpaq blog
+
+- `datpaq blog get` — Get one published post (markdown in post.content)
+- `datpaq blog posts` — List published blog posts, newest first
+- `datpaq blog posts latest` — Get the newest published post in full
 
 **breach-check** — Email breach exposure, password k-anonymity checks, and breach catalog
 
