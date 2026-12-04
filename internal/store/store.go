@@ -56,13 +56,13 @@ type Store struct {
 	// race-free by construction within a resource.
 	writeMu sync.Mutex
 	path    string
-	// quiet suppresses UpsertBatch's per-batch skip/typed-failure warnings.
+	// quiet suppresses UpsertBatch's skip/typed-failure/FTS warnings.
 	// PATCH: write-through caching is best-effort and must not print to
 	// stderr (see write-through-cache-quiet in .printing-press-patches.json).
 	quiet bool
 }
 
-// SetQuiet suppresses UpsertBatch's per-batch stderr warnings.
+// SetQuiet suppresses UpsertBatch's non-fatal stderr warnings.
 func (s *Store) SetQuiet(q bool) { s.quiet = q }
 
 // Open opens or creates the SQLite store at dbPath using the background
@@ -806,7 +806,7 @@ func (s *Store) upsertGenericResourceTx(tx *sql.Tx, resourceType, id string, dat
 	ftsRowid := ftsRowID(resourceType, id)
 	// Use explicit rowid for FTS5 compatibility with modernc.org/sqlite.
 	// Standard DELETE WHERE column=? may not work on FTS5 virtual tables.
-	if _, err = tx.Exec(`DELETE FROM resources_fts WHERE rowid = ?`, ftsRowid); err != nil {
+	if _, err = tx.Exec(`DELETE FROM resources_fts WHERE rowid = ?`, ftsRowid); err != nil && !s.quiet {
 		fmt.Fprintf(os.Stderr, "warning: FTS index cleanup failed: %v\n", err)
 	}
 
@@ -814,7 +814,7 @@ func (s *Store) upsertGenericResourceTx(tx *sql.Tx, resourceType, id string, dat
 		`INSERT INTO resources_fts (rowid, id, resource_type, content)
 		 VALUES (?, ?, ?, ?)`,
 		ftsRowid, id, resourceType, string(data),
-	); err != nil {
+	); err != nil && !s.quiet {
 		// FTS insert failure is non-fatal
 		fmt.Fprintf(os.Stderr, "warning: FTS index update failed: %v\n", err)
 	}
