@@ -16,7 +16,7 @@ func init() {
 					{Flag: "limit", Type: "int", Usage: "Posts to return (1-100, default 20)", Example: "5"},
 					{Flag: "offset", Type: "int", Usage: "Posts to skip, for paging", Example: "0"},
 				}},
-			{Name: "post", Short: "Get one published post (markdown in post.content)", Method: "GET", Path: "/blog/posts/{slug}",
+			{Name: "get", Short: "Get one published post (markdown in post.content)", Method: "GET", Path: "/blog/posts/{slug}",
 				Params: []APIParam{
 					{Flag: "slug", In: "path", Usage: "Post slug from `datpaq blog posts`", Example: "agentic-infrastructure-where-it-stands-and-where-datpaq-fits"},
 				}},

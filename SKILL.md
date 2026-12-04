@@ -44,7 +44,7 @@ Comprehensive multi-service API platform providing aviation, geolocation, financ
 
 **blog** — Read the latest posts from the datpaq blog
 
-- `datpaq blog post` — Get one published post (markdown in post.content)
+- `datpaq blog get` — Get one published post (markdown in post.content)
 - `datpaq blog posts` — List published blog posts, newest first
 
 **breach-check** — Email breach exposure, password k-anonymity checks, and breach catalog

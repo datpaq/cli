@@ -9866,7 +9866,7 @@ paths:
     get:
       tags:
         - Blog
-      operationId: blogPost
+      operationId: blogGet
       summary: "Get one published post (markdown in post.content)"
       parameters:
         - name: slug
