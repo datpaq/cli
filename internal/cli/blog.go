@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/url"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 )
@@ -53,27 +54,31 @@ type blogPost struct {
 // exactly what `datpaq blog get <slug>` would.
 func newBlogLatestCmd(flags *rootFlags) *cobra.Command {
 	return &cobra.Command{
-		Use:     "latest",
-		Short:   "Get the newest published post in full",
-		Example: "  datpaq blog posts latest\n  datpaq blog posts latest --agent",
-		Args:    cobra.NoArgs,
+		Use:         "latest",
+		Short:       "Get the newest published post in full",
+		Example:     "  datpaq blog posts latest\n  datpaq blog posts latest --agent",
+		Args:        cobra.NoArgs,
+		Annotations: map[string]string{"mcp:read-only": "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := flags.newClient()
 			if err != nil {
 				return err
 			}
-			data, err := c.Get("/blog/posts", map[string]string{"limit": "1"})
+			data, _, err := resolveRead(cmd.Context(), c, flags, "blog", true, "/blog/posts", map[string]string{"limit": "1"}, nil)
 			if err != nil {
 				return classifyAPIError(err, flags)
+			}
+			if flags.dryRun {
+				// Show the follow-up request too: a real run always costs two.
+				return printReadResponseWith(cmd, flags, "blog", "/blog/posts/{slug}", nil, renderBlogPost)
 			}
 			var list struct {
 				Posts []blogPost `json:"posts"`
 			}
-			_ = json.Unmarshal(extractResponseData(data), &list)
+			if err := json.Unmarshal(extractResponseData(data), &list); err != nil {
+				return apiErr(fmt.Errorf("unexpected /blog/posts response: %w", err))
+			}
 			if len(list.Posts) == 0 || list.Posts[0].Slug == "" {
-				if flags.dryRun {
-					return nil
-				}
 				return notFoundErr(fmt.Errorf("no published blog posts"))
 			}
 			return printReadResponseWith(cmd, flags, "blog", "/blog/posts/"+url.PathEscape(list.Posts[0].Slug), nil, renderBlogPost)
@@ -92,13 +97,17 @@ func renderBlogPosts(w io.Writer, data json.RawMessage) error {
 		return printOutput(w, data, true)
 	}
 	if len(resp.Posts) == 0 {
+		if resp.Total > 0 {
+			fmt.Fprintf(w, "No posts at offset %d (%d total).\n", resp.Offset, resp.Total)
+			return nil
+		}
 		fmt.Fprintln(w, "No published posts.")
 		return nil
 	}
 	tw := newTabWriter(w)
 	fmt.Fprintln(tw, "DATE\tTITLE\tSLUG")
 	for _, p := range resp.Posts {
-		fmt.Fprintf(tw, "%s\t%s\t%s\n", blogDate(p.PublishedAt), truncateRunes(p.Title, 56), p.Slug)
+		fmt.Fprintf(tw, "%s\t%s\t%s\n", blogDate(p.PublishedAt), truncateRunes(oneLine(p.Title), 56), oneLine(p.Slug))
 	}
 	if err := tw.Flush(); err != nil {
 		return err
@@ -120,11 +129,11 @@ func renderBlogPost(w io.Writer, data json.RawMessage) error {
 	meta := []string{blogDate(p.PublishedAt)}
 	for _, s := range []string{p.AuthorName, p.CategoryName} {
 		if s != "" {
-			meta = append(meta, s)
+			meta = append(meta, oneLine(s))
 		}
 	}
-	fmt.Fprintf(w, "%s\n%s\n%s\n\n%s\n", bold(p.Title), strings.Join(meta, " · "),
-		blogPostURL+p.Slug, strings.TrimSpace(p.Content))
+	fmt.Fprintf(w, "%s\n%s\n%s\n\n%s\n", bold(oneLine(p.Title)), strings.Join(meta, " · "),
+		blogPostURL+oneLine(p.Slug), stripControl(strings.TrimSpace(p.Content)))
 	return nil
 }
 
@@ -141,4 +150,26 @@ func truncateRunes(s string, max int) string {
 		return s
 	}
 	return string(r[:max-1]) + "…"
+}
+
+// oneLine replaces control characters (tabs, newlines, ESC) with spaces so a
+// field can't break table columns or inject terminal escape sequences.
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// stripControl drops control characters except newlines and tabs, keeping
+// markdown layout while blocking terminal escape sequences.
+func stripControl(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }

@@ -101,3 +101,55 @@ func TestBlogPostsLatestNoPosts(t *testing.T) {
 		t.Fatalf("want not-found exit 3 after 1 request, got err=%v exit=%d requests=%d", err, ExitCode(err), len(requests))
 	}
 }
+
+func TestRenderBlogPostsOffsetPastEnd(t *testing.T) {
+	var b strings.Builder
+	if err := renderBlogPosts(&b, json.RawMessage(`{"posts":[],"total":17,"offset":50}`)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "No posts at offset 50 (17 total)") {
+		t.Errorf("got %q", b.String())
+	}
+}
+
+func TestRenderBlogStripsControlChars(t *testing.T) {
+	var b strings.Builder
+	_ = renderBlogPosts(&b, json.RawMessage(`{"posts":[{"title":"Bad\tTitle\n\u001b[31mRed","slug":"s"}],"total":1}`))
+	if out := b.String(); strings.Contains(out, "\x1b") || !strings.Contains(out, "Bad Title  [31mRed") {
+		t.Errorf("table not sanitized: %q", out)
+	}
+	b.Reset()
+	_ = renderBlogPost(&b, json.RawMessage(`{"post":{"title":"T","slug":"s","content":"line1\n\u001b]0;pwn\u0007line2"}}`))
+	if out := b.String(); strings.Contains(out, "\x1b") || strings.Contains(out, "\a") || !strings.Contains(out, "line1\n") {
+		t.Errorf("post not sanitized: %q", out)
+	}
+}
+
+func TestBlogPostsLatestBadResponse(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	_, _, _, err := runAPICommand(t, `["not","an","object"]`, "blog", "posts", "latest", "--agent")
+	if ExitCode(err) != 5 {
+		t.Fatalf("want API error exit 5, got err=%v exit=%d", err, ExitCode(err))
+	}
+}
+
+func TestBlogPostsLatestDryRunShowsBothRequests(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	stdout, stderr, requests, err := runAPICommand(t, `{}`, "blog", "posts", "latest", "--dry-run", "--agent")
+	if err != nil || len(requests) != 0 {
+		t.Fatalf("dry-run: err=%v requests=%d", err, len(requests))
+	}
+	out := stdout + stderr
+	if !strings.Contains(out, "limit=1") || !strings.Contains(out, "slug") {
+		t.Errorf("dry-run should show both requests:\n%s", out)
+	}
+}
+
+func TestBlogLatestListedInWhich(t *testing.T) {
+	for _, e := range declaredWhichEntries() {
+		if e.Command == "blog posts latest" {
+			return
+		}
+	}
+	t.Error("`blog posts latest` missing from which entries")
+}

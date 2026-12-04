@@ -51,7 +51,7 @@ type APIEndpoint struct {
 	// Render, when set, replaces the generic human (TTY) output of a GET.
 	Render func(w io.Writer, data json.RawMessage) error
 	// Subcommands, when set, adds hand-written children under this endpoint.
-	// It is also called with nil flags to list them in `datpaq which`.
+	// `datpaq which` also calls it with zero-value flags to list them.
 	Subcommands func(flags *rootFlags) []*cobra.Command
 }
 
@@ -77,6 +77,9 @@ func newDeclaredAPICmd(flags *rootFlags, g APIGroup) *cobra.Command {
 		Short:  g.Short,
 		Hidden: true,
 		RunE:   parentNoSubcommandRunE(flags),
+		// MCP walks into this hidden group so hand-written Subcommands
+		// (e.g. `blog posts latest`) get tools; endpoints stay typed tools.
+		Annotations: map[string]string{"mcp:walk-children": "true"},
 	}
 	for _, ep := range g.Endpoints {
 		cmd.AddCommand(newDeclaredEndpointCmd(flags, g.Name, ep))
@@ -144,7 +147,7 @@ func newDeclaredEndpointCmd(flags *rootFlags, group string, ep APIEndpoint) *cob
 					continue
 				}
 				raw := cmd.Flags().Lookup(p.Flag).Value.String()
-				if err := checkDeclaredRange(p, raw); err != nil {
+				if err := CheckDeclaredRange(p, raw); err != nil {
 					return usageErr(err)
 				}
 				if p.Type == "float" {
@@ -316,7 +319,7 @@ func declaredWhichEntries() []whichEntry {
 		for _, ep := range g.Endpoints {
 			out = append(out, whichEntry{Command: g.Name + " " + ep.Name, Description: ep.Short, Group: g.Name})
 			if ep.Subcommands != nil {
-				for _, sc := range ep.Subcommands(nil) {
+				for _, sc := range ep.Subcommands(&rootFlags{}) {
 					out = append(out, whichEntry{Command: g.Name + " " + ep.Name + " " + sc.Name(), Description: sc.Short, Group: g.Name})
 				}
 			}
@@ -325,9 +328,9 @@ func declaredWhichEntries() []whichEntry {
 	return out
 }
 
-// checkDeclaredRange enforces an int param's Min/Max so out-of-range values
-// fail locally instead of spending a request on a server-side 400.
-func checkDeclaredRange(p APIParam, raw string) error {
+// CheckDeclaredRange enforces an int param's Min/Max so out-of-range values
+// fail locally (CLI and MCP) instead of spending a request on a server-side 400.
+func CheckDeclaredRange(p APIParam, raw string) error {
 	if p.Type != "int" || (p.Min == "" && p.Max == "") {
 		return nil
 	}
@@ -336,10 +339,10 @@ func checkDeclaredRange(p APIParam, raw string) error {
 		return nil // pflag already validated the int; nothing to bound
 	}
 	if min, err := strconv.Atoi(p.Min); err == nil && v < min {
-		return fmt.Errorf("--%s must be at least %d, got %d", p.Flag, min, v)
+		return fmt.Errorf("%s must be at least %d, got %d", p.Flag, min, v)
 	}
 	if max, err := strconv.Atoi(p.Max); err == nil && v > max {
-		return fmt.Errorf("--%s must be at most %d, got %d", p.Flag, max, v)
+		return fmt.Errorf("%s must be at most %d, got %d", p.Flag, max, v)
 	}
 	return nil
 }

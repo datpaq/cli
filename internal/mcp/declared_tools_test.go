@@ -3,9 +3,11 @@
 package mcp
 
 import (
+	"context"
 	"testing"
 
 	"github.com/datpaq/cli/internal/cli"
+	mcplib "github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
 
@@ -45,5 +47,30 @@ func TestDeclaredAPIToolsRegisteredWithParams(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestBlogLatestMCPToolAndRangeCheck(t *testing.T) {
+	s := server.NewMCPServer("test", "0")
+	RegisterTools(s)
+	if s.GetTool("blog_posts_latest") == nil {
+		t.Fatal("blog_posts_latest MCP tool not registered")
+	}
+	var posts cli.APIEndpoint
+	for _, g := range cli.DeclaredAPIGroups() {
+		for _, ep := range g.Endpoints {
+			if g.Name == "blog" && ep.Name == "posts" {
+				posts = ep
+			}
+		}
+	}
+	if _, ok := s.GetTool("blog_posts").Tool.InputSchema.Properties["limit"].(map[string]any)["maximum"]; !ok {
+		t.Error("blog_posts limit schema missing maximum")
+	}
+	req := mcplib.CallToolRequest{}
+	req.Params.Arguments = map[string]any{"limit": float64(0)}
+	res, err := declaredHandler(posts)(context.Background(), req)
+	if err != nil || res == nil || !res.IsError {
+		t.Fatalf("limit=0: want tool error result, got res=%+v err=%v", res, err)
 	}
 }
