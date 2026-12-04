@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"strconv"
@@ -47,6 +48,11 @@ type APIEndpoint struct {
 	Path     string
 	Params   []APIParam
 	NotFound bool // spec.yaml documents a 404 (lookups by id/slug)
+	// Render, when set, replaces the generic human (TTY) output of a GET.
+	Render func(w io.Writer, data json.RawMessage) error
+	// Subcommands, when set, adds hand-written children under this endpoint.
+	// It is also called with nil flags to list them in `datpaq which`.
+	Subcommands func(flags *rootFlags) []*cobra.Command
 }
 
 // APIGroup is one ProApi service exposed as a top-level command.
@@ -167,7 +173,7 @@ func newDeclaredEndpointCmd(flags *rootFlags, group string, ep APIEndpoint) *cob
 
 			switch ep.Method {
 			case "GET":
-				return printReadResponse(cmd, flags, group, path, query)
+				return printReadResponseWith(cmd, flags, group, path, query, ep.Render)
 			case "DELETE":
 				return deleteMutation(cmd, flags, group, path, query)
 			default:
@@ -195,6 +201,9 @@ func newDeclaredEndpointCmd(flags *rootFlags, group string, ep APIEndpoint) *cob
 	}
 	if isBodyMethod {
 		addHiddenStdinFlag(cmd, &stdinBody)
+	}
+	if ep.Subcommands != nil {
+		cmd.AddCommand(ep.Subcommands(flags)...)
 	}
 	return cmd
 }
@@ -306,6 +315,11 @@ func declaredWhichEntries() []whichEntry {
 	for _, g := range declaredAPIGroups {
 		for _, ep := range g.Endpoints {
 			out = append(out, whichEntry{Command: g.Name + " " + ep.Name, Description: ep.Short, Group: g.Name})
+			if ep.Subcommands != nil {
+				for _, sc := range ep.Subcommands(nil) {
+					out = append(out, whichEntry{Command: g.Name + " " + ep.Name + " " + sc.Name(), Description: sc.Short, Group: g.Name})
+				}
+			}
 		}
 	}
 	return out

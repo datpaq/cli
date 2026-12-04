@@ -418,9 +418,11 @@
         "internal/cli/blog_test.go",
         "internal/cli/declared_api.go",
         "internal/cli/declared_api_spec_test.go",
-        "internal/cli/helpers.go"
+        "internal/cli/helpers.go",
+        "internal/cli/mutation_helpers.go",
+        "SKILL.md"
       ],
-      "validated_outcome": "go test ./... passes: table-driven request, required-flag, MCP-param, and spec.yaml parity tests cover every new endpoint; blog_test covers local --limit bounds and the spec 404/minimum/maximum emission."
+      "validated_outcome": "go test ./... passes: table-driven request, required-flag, MCP-param, and spec.yaml parity tests cover every new endpoint; blog_test covers local --limit bounds, the spec 404/minimum/maximum emission, the TTY table/post renderers, and `blog posts latest` (2 requests, newest slug)."
     }
   ]
 }
