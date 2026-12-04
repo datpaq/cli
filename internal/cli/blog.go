@@ -13,10 +13,10 @@ func init() {
 		Endpoints: []APIEndpoint{
 			{Name: "posts", Short: "List published blog posts, newest first", Method: "GET", Path: "/blog/posts",
 				Params: []APIParam{
-					{Flag: "limit", Type: "int", Usage: "Posts to return (1-100, default 20)", Example: "5"},
-					{Flag: "offset", Type: "int", Usage: "Posts to skip, for paging", Example: "0"},
+					{Flag: "limit", Type: "int", Usage: "Posts to return (1-100, default 20)", Example: "5", Min: "1", Max: "100"},
+					{Flag: "offset", Type: "int", Usage: "Posts to skip, for paging", Example: "0", Min: "0"},
 				}},
-			{Name: "get", Short: "Get one published post (markdown in post.content)", Method: "GET", Path: "/blog/posts/{slug}",
+			{Name: "get", Short: "Get one published post (markdown in post.content)", Method: "GET", Path: "/blog/posts/{slug}", NotFound: true,
 				Params: []APIParam{
 					{Flag: "slug", In: "path", Usage: "Post slug from `datpaq blog posts`", Example: "agentic-infrastructure-where-it-stands-and-where-datpaq-fits"},
 				}},

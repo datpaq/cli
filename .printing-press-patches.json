@@ -414,9 +414,13 @@
         "internal/cli/active-apis.json",
         "internal/cli/active_apis_test.go",
         "spec.yaml",
-        "internal/cli/blog.go"
+        "internal/cli/blog.go",
+        "internal/cli/blog_test.go",
+        "internal/cli/declared_api.go",
+        "internal/cli/declared_api_spec_test.go",
+        "internal/cli/helpers.go"
       ],
-      "validated_outcome": "go test ./... passes: table-driven request, required-flag, MCP-param, and spec.yaml parity tests cover every new endpoint."
+      "validated_outcome": "go test ./... passes: table-driven request, required-flag, MCP-param, and spec.yaml parity tests cover every new endpoint; blog_test covers local --limit bounds and the spec 404/minimum/maximum emission."
     }
   ]
 }

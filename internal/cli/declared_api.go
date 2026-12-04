@@ -27,6 +27,7 @@ type APIParam struct {
 	Usage    string
 	Example  string // sample value used in --help examples and tests
 	Required bool
+	Min, Max string // int params only: inclusive bounds checked before the request; "" = unbounded
 }
 
 // WireName returns the API-side parameter name.
@@ -40,11 +41,12 @@ func (p APIParam) WireName() string {
 // APIEndpoint is one HTTP operation. Path is relative to the API base URL and
 // may contain {wire} placeholders for path params.
 type APIEndpoint struct {
-	Name   string
-	Short  string
-	Method string
-	Path   string
-	Params []APIParam
+	Name     string
+	Short    string
+	Method   string
+	Path     string
+	Params   []APIParam
+	NotFound bool // spec.yaml documents a 404 (lookups by id/slug)
 }
 
 // APIGroup is one ProApi service exposed as a top-level command.
@@ -136,6 +138,9 @@ func newDeclaredEndpointCmd(flags *rootFlags, group string, ep APIEndpoint) *cob
 					continue
 				}
 				raw := cmd.Flags().Lookup(p.Flag).Value.String()
+				if err := checkDeclaredRange(p, raw); err != nil {
+					return usageErr(err)
+				}
 				if p.Type == "float" {
 					// pflag renders floats with %g (1e+06); APIs expect plain decimals.
 					f, _ := cmd.Flags().GetFloat64(p.Flag)
@@ -304,4 +309,23 @@ func declaredWhichEntries() []whichEntry {
 		}
 	}
 	return out
+}
+
+// checkDeclaredRange enforces an int param's Min/Max so out-of-range values
+// fail locally instead of spending a request on a server-side 400.
+func checkDeclaredRange(p APIParam, raw string) error {
+	if p.Type != "int" || (p.Min == "" && p.Max == "") {
+		return nil
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil {
+		return nil // pflag already validated the int; nothing to bound
+	}
+	if min, err := strconv.Atoi(p.Min); err == nil && v < min {
+		return fmt.Errorf("--%s must be at least %d, got %d", p.Flag, min, v)
+	}
+	if max, err := strconv.Atoi(p.Max); err == nil && v > max {
+		return fmt.Errorf("--%s must be at most %d, got %d", p.Flag, max, v)
+	}
+	return nil
 }
