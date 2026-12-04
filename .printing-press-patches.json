@@ -405,6 +405,14 @@
         "spec.yaml"
       ],
       "validated_outcome": "Regression tests for float formatting, DELETE action, MCP arg normalization, and declared-name collisions pass; go test ./... passes."
+    },
+    {
+      "id": "not-found-hint-wording",
+      "summary": "404 hint no longer tells users to run a nonexistent 'list' command.",
+      "reason": "Most APIs have no command literally named list (e.g. blog posts, country-codes country-list), so the old hint pointed nowhere.",
+      "files": [
+        "internal/cli/helpers.go"
+      ]
     }
   ]
 }
