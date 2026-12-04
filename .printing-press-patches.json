@@ -405,6 +405,17 @@
         "spec.yaml"
       ],
       "validated_outcome": "Regression tests for float formatting, DELETE action, MCP arg normalization, and declared-name collisions pass; go test ./... passes."
+    },
+    {
+      "id": "write-through-cache-quiet",
+      "summary": "Silence UpsertBatch skip/typed-failure warnings during best-effort write-through caching.",
+      "reason": "Every declared API read printed 'items skipped (no extractable ID field found)' to stderr, polluting --agent/JSON output; write-through cache errors are already discarded, so its warnings are noise. sync keeps them.",
+      "files": [
+        "internal/store/store.go",
+        "internal/cli/data_source.go",
+        "internal/cli/write_through_warning_test.go"
+      ],
+      "validated_outcome": "TestDeclaredAPIAgentOutputHasNoCacheWarning: `libor catalog --agent` emits JSON-only stdout and empty stderr."
     }
   ]
 }
